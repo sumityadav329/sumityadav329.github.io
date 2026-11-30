@@ -1776,3 +1776,30 @@ a.contact-value:hover {
   flex: 1;
   min-height: 0;
 }
+
+.case-section ul {
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 68ch;
+}
+
+.case-section li {
+  font-size: 15px;
+  color: var(--ink-secondary);
+}
+
+.open-badge {
+  border-style: solid;
+  border-color: rgba(47, 107, 69, 0.4);
+  color: #2f6b45;
+}
+
+.open-badge::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2f6b45;
+  box-shadow: none;
+}

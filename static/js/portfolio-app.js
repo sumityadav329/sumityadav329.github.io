@@ -234,7 +234,9 @@ function renderLinks(p, { inModal = false } = {}) {
 }
 
 function renderNda(p) {
-  return p.nda ? '<span class="nda-badge">NDA — architecture shown, code private</span>' : '';
+  if (p.nda) return '<span class="nda-badge">NDA — architecture shown, code private</span>';
+  if (p.badge) return `<span class="nda-badge open-badge">${escapeHtml(p.badge)}</span>`;
+  return '';
 }
 
 function renderChips(outcomes) {
@@ -310,7 +312,11 @@ function renderProjectModal(p) {
           (s) => `
             <section class="case-section">
               <h3>${escapeHtml(s.heading)}</h3>
-              <p>${withPlaceholders(s.body)}</p>
+              ${
+                Array.isArray(s.body)
+                  ? `<ul>${s.body.map((li) => `<li>${withPlaceholders(li)}</li>`).join('')}</ul>`
+                  : `<p>${withPlaceholders(s.body)}</p>`
+              }
             </section>`
         )
         .join('')}
