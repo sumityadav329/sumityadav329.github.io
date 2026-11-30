@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex">
+  <title>Scene still renderer</title>
+  <!-- Dev tool: renders one camera shot of the desk scene for the poster / OG image.
+       Usage: tools/render-shot.html?shot=hero&fx=0.68&fy=0.47&zoom=1.55  (fx/fy = framing centre 0–1, zoom = dolly-out factor)
+       Needs a local server from the repo root, e.g. `python3 -m http.server`. -->
+  <script type="importmap">
+    { "imports": { "three": "../static/vendor/three/lib/three.module.js", "three/addons/": "../static/vendor/three/addons/" } }
+  </script>
+  <style>html,body{margin:0;height:100%;background:#f2e9dd;overflow:hidden}#c{position:fixed;inset:0}</style>
+</head>
+<body>
+  <div id="c"></div>
+  <script type="module">
+    import { initWorkstationScene, SHOTS } from '../static/js/workstation-scene.js';
+    const q = new URLSearchParams(location.search);
+    // optional overrides for tuning: &pos=x,y,z&target=x,y,z
+    if (q.has('pos')) SHOTS[q.get('shot') || 'hero'].pos = q.get('pos').split(',').map(Number);
+    if (q.has('target')) SHOTS[q.get('shot') || 'hero'].target = q.get('target').split(',').map(Number);
+    const host = document.getElementById('c');
+    const api = initWorkstationScene(host, {
+      forceQuality: true, dprCap: 3, preserveDrawingBuffer: true, staticShot: q.get('shot') || 'hero'
+    });
+    const w = innerWidth, h = innerHeight;
+    if (q.has('fx') || q.has('fy') || q.has('zoom')) {
+      api.setFrameCenter(w * Number(q.get('fx') ?? 0.5), h * Number(q.get('fy') ?? 0.5), Number(q.get('zoom') ?? 1));
+      api.renderStill(q.get('shot') || 'hero');
+    }
+    document.body.dataset.ready = '1';
+  </script>
+</body>
+</html>

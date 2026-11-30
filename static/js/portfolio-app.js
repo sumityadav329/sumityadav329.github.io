@@ -1,13 +1,21 @@
 import {
   PROFILE,
   EXPERIENCE,
+  EARLIER_EXPERIENCE,
   EDUCATION,
   PROJECTS,
   SKILL_CATEGORIES,
   RADAR_SKILLS,
   RESUME_PDF_URL,
-  RESUME_DOWNLOAD_NAME
+  RESUME_DOWNLOAD_NAME,
+  FORMSPREE_ENDPOINT
 } from './portfolio-data.js';
+
+// Order must match SHOT_ORDER in workstation-scene.js
+const SHOT_ORDER = ['hero', 'monitors', 'rig', 'wide', 'front'];
+const SCENE_BUNDLE = './dist/workstation-scene.min.js';
+
+const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function escapeHtml(str) {
   return String(str)
@@ -17,6 +25,14 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+// Wraps [bracketed] placeholders so unfilled values are easy to spot on the page.
+function withPlaceholders(str) {
+  return escapeHtml(str).replace(/\[([^\]]+)\]/g, '<span class="placeholder">[$1]</span>');
+}
+
+
+/* ==================== LIVE WORKING PROJECT ANIMATIONS (SVG + CSS MOTION) ==================== */
 
 /* ==================== LIVE WORKING PROJECT ANIMATIONS (SVG + CSS MOTION) ==================== */
 
@@ -201,6 +217,38 @@ function getProjectAnimation(id) {
   return renderAiRecommenderAnimation();
 }
 
+
+/* ==================== PROJECTS → MINI CASE STUDIES ==================== */
+
+function renderLinks(p, { inModal = false } = {}) {
+  const links = p.links
+    .map(
+      (l) =>
+        `<a href="${escapeHtml(l.href)}" target="_blank" rel="noopener noreferrer" class="text-link card-link">${escapeHtml(
+          l.label
+        )} <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>`
+    )
+    .join('');
+  const cta = inModal ? '' : '<span class="read-more" aria-hidden="true">Read case study →</span>';
+  return links + cta;
+}
+
+function renderNda(p) {
+  return p.nda ? '<span class="nda-badge">NDA — architecture shown, code private</span>' : '';
+}
+
+function renderChips(outcomes) {
+  return `<ul class="metric-chips" aria-label="Outcomes">${outcomes
+    .map((o) => `<li class="tabular">${withPlaceholders(o)}</li>`)
+    .join('')}</ul>`;
+}
+
+function renderTags(stack) {
+  return `<ul class="stack-tags" aria-label="Tech stack">${stack
+    .map((t) => `<li class="tabular">${escapeHtml(t)}</li>`)
+    .join('')}</ul>`;
+}
+
 function renderProjects(filter = 'all') {
   const grid = document.getElementById('projects-grid');
   if (!grid) return;
@@ -217,15 +265,18 @@ function renderProjects(filter = 'all') {
           <div class="project-copy">
             <div class="project-meta-row">
               <span class="kicker">${escapeHtml(p.categoryLabel)}</span>
-              ${
-                p.link
-                  ? `<a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="text-link">${escapeHtml(p.linkLabel)} ↗</a>`
-                  : ''
-              }
+              ${renderNda(p)}
             </div>
-            <h3>${escapeHtml(p.title)}</h3>
-            <p class="body-copy">${escapeHtml(p.summary)}</p>
-            <p class="stack-text tabular">${p.stack.map(escapeHtml).join(' · ')}</p>
+            <h3><button type="button" class="card-open" data-open-project="${escapeHtml(p.id)}" aria-haspopup="dialog">${escapeHtml(
+              p.title
+            )}</button></h3>
+            <dl class="case-lines">
+              <div><dt>Problem</dt><dd>${withPlaceholders(p.problem)}</dd></div>
+              <div><dt>What I built</dt><dd>${withPlaceholders(p.built)}</dd></div>
+            </dl>
+            ${renderChips(p.outcomes)}
+            ${renderTags(p.stack)}
+            <div class="card-links">${renderLinks(p)}</div>
           </div>
         </article>
       `
@@ -235,16 +286,48 @@ function renderProjects(filter = 'all') {
   document.querySelectorAll('[data-project-filter]').forEach((btn) => {
     const active = btn.dataset.projectFilter === filter;
     btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', String(active));
+    btn.setAttribute('aria-pressed', String(active));
   });
 }
+
+function renderProjectModal(p) {
+  return `
+    <div class="project-modal-visual">${getProjectAnimation(p.id)}</div>
+    <div class="project-modal-body">
+      <div class="project-meta-row">
+        <span class="kicker">${escapeHtml(p.categoryLabel)}</span>
+        ${renderNda(p)}
+      </div>
+      <h2 id="project-modal-heading">${escapeHtml(p.title)}</h2>
+      <p class="muted-line">${withPlaceholders(p.details.role)}</p>
+      <dl class="case-lines">
+        <div><dt>Problem</dt><dd>${withPlaceholders(p.problem)}</dd></div>
+        <div><dt>What I built</dt><dd>${withPlaceholders(p.built)}</dd></div>
+      </dl>
+      ${renderChips(p.outcomes)}
+      ${p.details.sections
+        .map(
+          (s) => `
+            <section class="case-section">
+              <h3>${escapeHtml(s.heading)}</h3>
+              <p>${withPlaceholders(s.body)}</p>
+            </section>`
+        )
+        .join('')}
+      ${renderTags(p.stack)}
+      ${p.links.length ? `<div class="card-links">${renderLinks(p, { inModal: true })}</div>` : ''}
+    </div>
+  `;
+}
+
+/* ==================== EXPERIENCE ==================== */
 
 function renderExperience() {
   const listEl = document.getElementById('experience-list');
   const eduEl = document.getElementById('education-list');
 
   if (listEl) {
-    listEl.innerHTML = EXPERIENCE.map(
+    const entries = EXPERIENCE.map(
       (item, idx) => `
         <article class="timeline-entry reveal-item" style="--stagger:${idx * 65}ms">
           <div class="timeline-head">
@@ -255,19 +338,28 @@ function renderExperience() {
             <span class="timeline-period tabular">${escapeHtml(item.period)}</span>
           </div>
           <ul class="timeline-bullets">
-            ${item.points
-              .map(
-                (pt) => `
-                  <li>
-                    <strong>${escapeHtml(pt.lead)}:</strong> ${escapeHtml(pt.text)}
-                  </li>
-                `
-              )
-              .join('')}
+            ${item.points.map((pt) => `<li><strong>${escapeHtml(pt.lead)}:</strong> ${escapeHtml(pt.text)}</li>`).join('')}
           </ul>
         </article>
       `
     ).join('');
+
+    const earlier = EARLIER_EXPERIENCE.length
+      ? `
+        <details class="earlier-exp reveal-item">
+          <summary>Earlier experience</summary>
+          <ul>
+            ${EARLIER_EXPERIENCE.map(
+              (e) =>
+                `<li><strong>${escapeHtml(e.company)}</strong> · ${escapeHtml(e.role)} <span class="tabular">(${escapeHtml(
+                  e.period
+                )})</span>. ${escapeHtml(e.text)}</li>`
+            ).join('')}
+          </ul>
+        </details>`
+      : '';
+
+    listEl.innerHTML = entries + earlier;
   }
 
   if (eduEl) {
@@ -275,8 +367,8 @@ function renderExperience() {
       (ed) => `
         <div class="edu-item">
           <div>
-            <h4>${escapeHtml(ed.title)}</h4>
-            <p class="muted-line">${escapeHtml(ed.institution)} <span aria-hidden="true">·</span> ${escapeHtml(ed.type)}</p>
+            <h3>${escapeHtml(ed.title)}</h3>
+            ${ed.hideMeta ? '' : `<p class="muted-line">${escapeHtml(ed.institution)} <span aria-hidden="true">·</span> ${escapeHtml(ed.type)}</p>`}
           </div>
           <span class="timeline-period tabular">${escapeHtml(ed.year)}</span>
         </div>
@@ -284,6 +376,8 @@ function renderExperience() {
     ).join('');
   }
 }
+
+/* ==================== SKILLS ==================== */
 
 function buildRadarSvg() {
   const cx = 150;
@@ -322,15 +416,14 @@ function buildRadarSvg() {
   });
 
   const shape = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const dots = pts
-    .map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" class="radar-point" />`)
-    .join('');
+  const dots = pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" class="radar-point" />`).join('');
   const labels = pts
     .map((p) => `<text x="${p.lx.toFixed(1)}" y="${p.ly.toFixed(1)}" class="radar-label">${escapeHtml(p.name)}</text>`)
     .join('');
 
+  const summary = RADAR_SKILLS.map((s) => `${s.name} ${Math.round(s.value * 100)}%`).join(', ');
   return `
-    <svg viewBox="0 0 300 300" role="img" aria-label="Technical strengths radar chart">
+    <svg viewBox="0 0 300 300" role="img" aria-label="Technical strengths radar chart: ${escapeHtml(summary)}">
       ${rings}
       ${axes}
       <polygon points="${shape}" class="radar-shape" />
@@ -358,46 +451,276 @@ function renderSkills() {
     ).join('');
   }
 
-  if (radarEl) {
-    radarEl.innerHTML = buildRadarSvg();
-  }
+  if (radarEl) radarEl.innerHTML = buildRadarSvg();
 }
 
-function renderContact() {
+/* ==================== CONTACT ==================== */
+
+function setupContact() {
   const emailLink = document.getElementById('contact-email-link');
-  const phoneLink = document.getElementById('contact-phone-link');
-  const locationEl = document.getElementById('contact-location');
   const copyBtn = document.getElementById('copy-email-btn');
+  const copyStatus = document.getElementById('copy-email-status');
 
   if (emailLink) {
     emailLink.textContent = PROFILE.email;
     emailLink.href = `mailto:${PROFILE.email}`;
   }
-  if (phoneLink) {
-    phoneLink.textContent = PROFILE.phone;
-    phoneLink.href = `tel:${PROFILE.phone.replaceAll(' ', '')}`;
-  }
-  if (locationEl) {
-    locationEl.textContent = PROFILE.location;
-  }
 
   copyBtn?.addEventListener('click', async () => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(PROFILE.email);
-      copyBtn.textContent = 'Copied';
-      setTimeout(() => {
-        copyBtn.textContent = 'Copy email';
-      }, 1800);
+      ok = true;
     } catch {
-      copyBtn.textContent = PROFILE.email;
+      // Fallback for browsers without async clipboard permission
+      const ta = document.createElement('textarea');
+      ta.value = PROFILE.email;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+    }
+    copyBtn.textContent = ok ? 'Copied' : 'Copy failed';
+    if (copyStatus) copyStatus.textContent = ok ? 'Email address copied to clipboard.' : 'Could not copy. Select the address manually.';
+    setTimeout(() => {
+      copyBtn.textContent = 'Copy email';
+      if (copyStatus) copyStatus.textContent = '';
+    }, 2200);
+  });
+
+  const form = document.getElementById('contact-form');
+  const status = document.getElementById('contact-form-status');
+  if (!form || !status) return;
+
+  const endpointReady = /^https:\/\/formspree\.io\/f\/[A-Za-z0-9]+$/.test(FORMSPREE_ENDPOINT);
+  if (endpointReady) form.action = FORMSPREE_ENDPOINT;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    const data = new FormData(form);
+    if (data.get('_gotcha')) return; // honeypot filled → bot
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    if (!endpointReady) {
+      // Formspree not configured yet: hand the message to the visitor's mail client.
+      const subject = encodeURIComponent(`Portfolio enquiry from ${data.get('name')}`);
+      const body = encodeURIComponent(`${data.get('message')}\n\n— ${data.get('name')} (${data.get('email')})`);
+      window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${body}`;
+      status.textContent = 'Opening your email app…';
+      status.dataset.state = 'info';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    status.textContent = 'Sending…';
+    status.dataset.state = 'info';
+    try {
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: 'POST',
+        body: data,
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      form.reset();
+      status.textContent = 'Thanks! Your message is on its way. I usually reply within two working days.';
+      status.dataset.state = 'success';
+    } catch {
+      status.textContent = `Sorry, that didn't send. Please email me directly at ${PROFILE.email}.`;
+      status.dataset.state = 'error';
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 }
 
+/* ==================== ACCESSIBLE MODALS (focus trap, Esc, restore focus) ==================== */
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, iframe, [tabindex]:not([tabindex="-1"])';
+
+function createModal(root, { onOpen, onClose } = {}) {
+  let lastFocus = null;
+  const dialog = root.querySelector('[role="dialog"]') || root;
+
+  function focusables() {
+    return Array.from(dialog.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = focusables();
+    if (!items.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function open(trigger) {
+    lastFocus = trigger || document.activeElement;
+    onOpen?.();
+    root.hidden = false;
+    // next frame so the opacity transition runs
+    requestAnimationFrame(() => root.classList.add('open'));
+    document.body.classList.add('modal-open');
+    document.querySelector('.page-flow')?.setAttribute('inert', '');
+    document.querySelector('.topbar')?.setAttribute('inert', '');
+    document.addEventListener('keydown', onKey);
+    const target = dialog.querySelector('[data-autofocus]') || focusables()[0];
+    target?.focus();
+  }
+
+  function close() {
+    if (root.hidden) return;
+    root.classList.remove('open');
+    root.hidden = true;
+    document.body.classList.remove('modal-open');
+    document.querySelector('.page-flow')?.removeAttribute('inert');
+    document.querySelector('.topbar')?.removeAttribute('inert');
+    document.removeEventListener('keydown', onKey);
+    onClose?.();
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  }
+
+  root.addEventListener('click', (e) => {
+    if (e.target === root || e.target.closest('[data-close-modal]')) close();
+  });
+
+  return { open, close };
+}
+
+function setupProjectModal() {
+  const root = document.getElementById('project-modal');
+  const content = document.getElementById('project-modal-content');
+  if (!root || !content) return;
+  const modal = createModal(root);
+
+  document.getElementById('projects-grid')?.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return; // let real links work
+    const card = e.target.closest('.project-card');
+    if (!card) return;
+    const btn = card.querySelector('[data-open-project]');
+    const project = PROJECTS.find((p) => p.id === btn?.dataset.openProject);
+    if (!project) return;
+    content.innerHTML = renderProjectModal(project);
+    content.scrollTop = 0;
+    modal.open(btn);
+  });
+}
+
+function setupResumeModal() {
+  const root = document.getElementById('pdf-modal');
+  const frame = document.getElementById('pdf-modal-frame');
+  if (!root || !frame) return;
+  const modal = createModal(root, {
+    onOpen() {
+      if (!frame.getAttribute('src')) frame.setAttribute('src', `${RESUME_PDF_URL}#view=FitH`);
+    }
+  });
+  document.querySelectorAll('[data-open-resume]').forEach((el) =>
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      modal.open(el);
+    })
+  );
+  document.querySelectorAll('[data-download-resume]').forEach((a) => {
+    a.setAttribute('href', RESUME_PDF_URL);
+    a.setAttribute('download', RESUME_DOWNLOAD_NAME);
+  });
+}
+
+/* ==================== NAV: SCROLL-SPY + SMOOTH SCROLL WITH HEADER OFFSET ==================== */
+
+function headerOffset() {
+  const bar = document.querySelector('.topbar');
+  return (bar?.offsetHeight || 70) + 14;
+}
+
+function setupNav() {
+  const links = Array.from(document.querySelectorAll('.topbar-nav a[href^="#"]'));
+  const sections = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+  function setActive(id) {
+    links.forEach((a) => {
+      const on = id !== null && a.getAttribute('href') === `#${id}`;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
+  if ('IntersectionObserver' in window && sections.length) {
+    // Track which sections currently cross a thin band just below the header.
+    const visible = new Set();
+    const hero = document.getElementById('top');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        });
+        if (visible.has(hero)) {
+          setActive(null);
+          return;
+        }
+        // pick the visible nav section that sits lowest on the page (the one you scrolled into)
+        const current = sections.filter((s) => visible.has(s)).pop();
+        if (current) setActive(current.id);
+      },
+      { rootMargin: `-${headerOffset()}px 0px -55% 0px`, threshold: 0 }
+    );
+    sections.forEach((s) => observer.observe(s));
+    if (hero) observer.observe(hero);
+  }
+
+  // Smooth scroll that respects the sticky header (CSS scroll-padding handles no-JS).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const id = a.getAttribute('href');
+    if (id === '#' || id.length < 2) return;
+    const target = document.querySelector(id);
+    if (!target) return;
+    e.preventDefault();
+    const y = id === '#top' ? 0 : target.getBoundingClientRect().top + window.scrollY - headerOffset() + 14;
+    window.scrollTo({ top: y, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    history.replaceState(null, '', id);
+    // move keyboard focus to the section without a second jump
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  });
+}
+
+/* ==================== SCROLL REVEAL ==================== */
+
 function setupScrollReveal() {
-  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const targets = Array.from(document.querySelectorAll('.reveal-item'));
-  if (prefersReduced || !('IntersectionObserver' in window)) {
+  if (prefersReducedMotion || !('IntersectionObserver' in window)) {
     targets.forEach((el) => el.classList.add('in-view'));
     return;
   }
@@ -414,173 +737,191 @@ function setupScrollReveal() {
     },
     { rootMargin: '0px 0px -6% 0px', threshold: 0.04 }
   );
-
   targets.forEach((el) => observer.observe(el));
 }
 
+/* ==================== 3D SCENE: LAZY LOAD, SHOT CHOREOGRAPHY, POSTER FALLBACK ==================== */
+
+// true only for a hardware-accelerated WebGL context. Software renderers (SwiftShader,
+// llvmpipe, blocklisted GPUs) get the static poster: the live scene would stall the main thread.
+function hardwareWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return false;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return !/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(renderer);
+  } catch {
+    return false;
+  }
+}
+
+// The poster is shown from first paint; it stays when there is no live scene.
+function keepPoster() {
+  document.documentElement.classList.add('scene-poster');
+}
+
+function setupScene() {
+  const host = document.getElementById('workstation-canvas');
+  if (!host) return;
+
+  const forceScene = new URLSearchParams(location.search).has('scene'); // ?scene forces the live scene (debug)
+  if (!forceScene && (prefersReducedMotion || !hardwareWebGL())) {
+    keepPoster();
+    return;
+  }
+
+  const windows = Array.from(document.querySelectorAll('[data-cam]'));
+  let api = null;
+  let anyWindowVisible = true;
+
+  // Which shot to show: interpolate between the window gaps by their position on the page.
+  function computeShotProgress() {
+    const mid = window.scrollY + window.innerHeight / 2;
+    const centers = windows.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { y: r.top + window.scrollY + r.height / 2, idx: SHOT_ORDER.indexOf(el.dataset.cam) };
+    });
+    if (mid <= centers[0].y) return centers[0].idx;
+    for (let i = 0; i < centers.length - 1; i++) {
+      const a = centers[i];
+      const b = centers[i + 1];
+      if (mid <= b.y) {
+        const t = (mid - a.y) / Math.max(1, b.y - a.y);
+        return a.idx + (b.idx - a.idx) * t;
+      }
+    }
+    return centers[centers.length - 1].idx;
+  }
+
+  // Centre the shot inside whichever window is most visible (hero right column, mobile viewport, gaps).
+  function computeFrame() {
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    let best = null;
+    let bestVisible = 0;
+    for (const el of windows) {
+      const r = el.getBoundingClientRect();
+      const top = Math.max(r.top, 0);
+      const bottom = Math.min(r.bottom, vh);
+      const visible = bottom - top;
+      if (visible > bestVisible) {
+        bestVisible = visible;
+        // Shots are composed to span roughly the full viewport height in width; pull the
+        // camera back when the window is narrower than that so the scene still fits.
+        const zoom = Math.max(1, (1.05 * vh) / Math.max(1, r.width));
+        best = { x: r.left + r.width / 2, y: (top + bottom) / 2, zoom };
+      }
+    }
+    if (!best) return { x: vw / 2, y: vh / 2, zoom: 1 };
+    return best;
+  }
+
+  if ('IntersectionObserver' in window) {
+    const seen = new Set();
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => (en.isIntersecting ? seen.add(en.target) : seen.delete(en.target)));
+        anyWindowVisible = seen.size > 0;
+        api?.setActive(anyWindowVisible && !document.hidden);
+      },
+      { rootMargin: '80px 0px' }
+    );
+    windows.forEach((w) => io.observe(w));
+  }
+
+  document.addEventListener('visibilitychange', () => api?.setActive(anyWindowVisible && !document.hidden));
+
+  // Layout reads happen once per frame at most, and only after a scroll or resize.
+  let queued = false;
+  function push() {
+    queued = false;
+    if (!api) return;
+    api.setShotProgress(computeShotProgress());
+    const f = computeFrame();
+    api.setFrameCenter(f.x, f.y, f.zoom);
+  }
+  function queue() {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(push);
+    }
+  }
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+
+  function load() {
+    import(SCENE_BUNDLE)
+      .then(({ initWorkstationScene }) => {
+        api = initWorkstationScene(host, { dprCap: 1.75 });
+        push();
+        api.setActive(anyWindowVisible && !document.hidden);
+        requestAnimationFrame(() => document.documentElement.classList.add('scene-ready'));
+      })
+      .catch(() => keepPoster());
+  }
+
+  // Lazy-load Three.js after first paint: on the first interaction, or once the page
+  // has been idle for a moment, whichever comes first. The poster covers the wait.
+  let started = false;
+  const triggers = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'];
+  function start() {
+    if (started) return;
+    started = true;
+    triggers.forEach((t) => window.removeEventListener(t, start));
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
+    else setTimeout(load, 200);
+  }
+  triggers.forEach((t) => window.addEventListener(t, start, { passive: true, once: true }));
+  const afterLoad = () => setTimeout(start, 3000);
+  if (document.readyState === 'complete') afterLoad();
+  else window.addEventListener('load', afterLoad, { once: true });
+}
+
+/* ==================== BOOTSTRAP ==================== */
+
 function bootstrap() {
-  // 1. Render ALL portfolio content IMMEDIATELY (zero dependency on Three.js)
   renderProjects('all');
   renderExperience();
   renderSkills();
-  renderContact();
+  setupContact();
   setupScrollReveal();
+  setupProjectModal();
+  setupResumeModal();
+  setupNav();
 
-  // 2. Project filter controls
   document.querySelectorAll('[data-project-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      renderProjects(btn.dataset.projectFilter);
-    });
+    btn.addEventListener('click', () => renderProjects(btn.dataset.projectFilter));
   });
 
-  // 3. Smooth damped scroll-motion loop (Hero sticky hold + 3D diorama camera choreography)
+  const year = document.getElementById('footer-year');
+  if (year) year.textContent = String(new Date().getFullYear());
+
+  // Scroll progress hairline
   const progressBar = document.getElementById('scroll-progress-bar');
-  const heroRunway = document.getElementById('hero-runway');
-  const heroStage = document.getElementById('hero-stage-motion');
-  const heroMetrics = document.getElementById('hero-metrics-motion');
-  const heroHoldFill = document.getElementById('hero-hold-fill');
-  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  let sceneApi = null;
-  let targetScrollY = window.scrollY;
-  let smoothScrollY = window.scrollY;
-
-  window.addEventListener(
-    'scroll',
-    () => {
-      targetScrollY = window.scrollY;
-    },
-    { passive: true }
-  );
-
-  function updateMotionFrame() {
-    if (prefersReduced) {
-      smoothScrollY = targetScrollY;
-    } else {
-      smoothScrollY += (targetScrollY - smoothScrollY) * 0.12;
-      if (Math.abs(targetScrollY - smoothScrollY) < 0.25) {
-        smoothScrollY = targetScrollY;
-      }
-    }
-
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const ratio = Math.min(1, Math.max(0, smoothScrollY / maxScroll));
-
-    if (progressBar) {
-      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    }
-
-    // Drive 3D workstation camera smoothly
-    sceneApi?.setScrollProgress(ratio);
-
-    // Smooth Hero Sticky Hold choreography (only when desktop sticky runway is active)
-    if (heroRunway && heroStage) {
-      const runwayTravel = heroRunway.offsetHeight - window.innerHeight;
-      if (runwayTravel > 120 && !prefersReduced) {
-        const holdProgress = Math.min(1, Math.max(0, smoothScrollY / runwayTravel));
-
-        if (heroHoldFill) {
-          heroHoldFill.style.transform = `scaleX(${holdProgress.toFixed(4)})`;
+  if (progressBar) {
+    let ticking = false;
+    const paint = () => {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      progressBar.style.transform = `scaleX(${Math.min(1, window.scrollY / max).toFixed(4)})`;
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(paint);
         }
-
-        // Hold crisp from 0 -> 0.52, then smoothly glide upward & fade 0.52 -> 1.0
-        const exitT = Math.min(1, Math.max(0, (holdProgress - 0.52) / 0.48));
-        const easedExit = exitT * exitT * (3 - 2 * exitT);
-        const shiftY = easedExit * -34;
-        const opacity = 1 - easedExit * 0.78;
-        heroStage.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0)`;
-        heroStage.style.opacity = opacity.toFixed(3);
-
-        if (heroMetrics) {
-          const metricShift = easedExit * -18;
-          heroMetrics.style.transform = `translate3d(0, ${metricShift.toFixed(2)}px, 0)`;
-          heroMetrics.style.opacity = (1 - easedExit * 0.65).toFixed(3);
-        }
-      } else {
-        heroStage.style.transform = '';
-        heroStage.style.opacity = '';
-        if (heroMetrics) {
-          heroMetrics.style.transform = '';
-          heroMetrics.style.opacity = '';
-        }
-      }
-    }
-
-    requestAnimationFrame(updateMotionFrame);
-  }
-  requestAnimationFrame(updateMotionFrame);
-
-  // 4. Scroll-spy navigation highlighting
-  const sections = Array.from(document.querySelectorAll('section[data-section]'));
-  const navLinks = Array.from(document.querySelectorAll('.topbar-nav a[href^="#"]'));
-  if ('IntersectionObserver' in window && sections.length > 0) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const id = entry.target.id;
-            navLinks.forEach((a) => {
-              a.classList.toggle('active', a.getAttribute('href') === `#${id}`);
-            });
-          }
-        });
       },
-      { rootMargin: '-32% 0px -55% 0px', threshold: 0 }
+      { passive: true }
     );
-    sections.forEach((s) => observer.observe(s));
+    paint();
   }
 
-  // 5. Resume PDF Modal
-  const pdfModal = document.getElementById('pdf-modal');
-  const pdfFrame = document.getElementById('pdf-modal-frame');
-  const openTriggers = document.querySelectorAll('[data-open-resume]');
-  const closeBtn = document.getElementById('pdf-modal-close');
-
-  function openPdf() {
-    if (!pdfModal || !pdfFrame) return;
-    if (!pdfFrame.getAttribute('src')) {
-      pdfFrame.setAttribute('src', RESUME_PDF_URL);
-    }
-    pdfModal.classList.add('open');
-    pdfModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closePdf() {
-    if (!pdfModal) return;
-    pdfModal.classList.remove('open');
-    pdfModal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
-  }
-
-  openTriggers.forEach((el) => el.addEventListener('click', openPdf));
-  closeBtn?.addEventListener('click', closePdf);
-  pdfModal?.addEventListener('click', (e) => {
-    if (e.target === pdfModal) closePdf();
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && pdfModal?.classList.contains('open')) {
-      closePdf();
-    }
-  });
-
-  document.querySelectorAll('[data-download-resume]').forEach((a) => {
-    a.setAttribute('href', RESUME_PDF_URL);
-    a.setAttribute('download', RESUME_DOWNLOAD_NAME);
-  });
-
-  // 6. Dynamically mount the 3D Coder Workstation AFTER all DOM sections are rendered
-  const canvasHost = document.getElementById('workstation-canvas');
-  if (canvasHost) {
-    import('./workstation-scene.js')
-      .then(({ initWorkstationScene }) => {
-        sceneApi = initWorkstationScene(canvasHost);
-      })
-      .catch(() => {
-        const fb = document.getElementById('webgl-fallback');
-        if (fb) fb.hidden = false;
-      });
-  }
+  setupScene();
 }
 
 bootstrap();

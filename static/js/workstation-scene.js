@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createDynamicScreens } from './screen-textures.js';
 
-// Scroll-driven isometric & cinematic camera path (Hero hold sweeps 0.0 -> 0.22, then glides across sections)
-const SCROLL_KEYFRAMES = [
-  { t: 0.0, pos: [-2.45, 2.05, 2.75], target: [-0.46, 0.94, 0.08] },
-  { t: 0.14, pos: [-1.55, 1.72, 2.32], target: [-0.12, 0.98, 0.20] },
-  { t: 0.28, pos: [1.65, 1.74, 2.25], target: [0.12, 0.96, 0.14] },
-  { t: 0.56, pos: [2.45, 2.15, 2.15], target: [0.05, 0.90, 0.04] },
-  { t: 0.80, pos: [2.85, 2.82, 2.95], target: [-0.06, 0.78, 0.06] },
-  { t: 1.0, pos: [-0.65, 1.88, 3.30], target: [0.0, 0.92, 0.0] }
-];
+// One camera shot per page "window". The page passes a float progress across these
+// shots (0 = hero, 1 = monitors, ...) based on which window gap is in view.
+export const SHOTS = {
+  hero: { pos: [-1.75, 1.8, 1.9], target: [0.08, 0.98, 0.18] },
+  monitors: { pos: [0.42, 1.5, 1.42], target: [-0.04, 1.12, -0.36] },
+  rig: { pos: [1.24, 1.12, 0.66], target: [0.76, 0.93, 0.1] },
+  wide: { pos: [3.25, 2.85, 3.55], target: [0.0, 0.72, 0.0] },
+  front: { pos: [-2.4, 1.95, 2.85], target: [-0.1, 0.92, 0.12] }
+};
+export const SHOT_ORDER = ['hero', 'monitors', 'rig', 'wide', 'front'];
 
 function detectSoftwareWebGL() {
   try {
@@ -89,8 +90,10 @@ function createOakWoodTexture() {
   return tex;
 }
 
-export function initWorkstationScene(container) {
-  const isSoftwareGl = detectSoftwareWebGL();
+export function initWorkstationScene(container, options = {}) {
+  const forceQuality = options.forceQuality === true;
+  const isSoftwareGl = forceQuality ? false : detectSoftwareWebGL();
+  const dprCap = options.dprCap ?? 1.75;
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const scene = new THREE.Scene();
@@ -102,14 +105,15 @@ export function initWorkstationScene(container) {
   const height = container.clientHeight || window.innerHeight;
 
   const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 75);
-  camera.position.set(...SCROLL_KEYFRAMES[0].pos);
+  camera.position.set(...SHOTS.hero.pos);
 
   const renderer = new THREE.WebGLRenderer({
     antialias: !isSoftwareGl,
-    powerPreference: 'high-performance'
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: options.preserveDrawingBuffer === true
   });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -174,8 +178,11 @@ export function initWorkstationScene(container) {
     hoodie: new THREE.MeshStandardMaterial({ color: 0x2f3b4c, roughness: 0.88, metalness: 0.02 }),
     hoodieTrim: new THREE.MeshStandardMaterial({ color: 0x45556c, roughness: 0.8, metalness: 0.02 }),
     jeans: new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.88, metalness: 0.02 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xd89d76, roughness: 0.58, metalness: 0.02 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.78, metalness: 0.04 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xc98a62, roughness: 0.6, metalness: 0.02 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x3a2a21, roughness: 0.82, metalness: 0.02 }),
+    eye: new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.3, metalness: 0.0 }),
+    lip: new THREE.MeshStandardMaterial({ color: 0xa8604a, roughness: 0.6, metalness: 0.0 }),
+    terracottaDeep: new THREE.MeshStandardMaterial({ color: 0x9c3a18, roughness: 0.75, metalness: 0.02 }),
     sneaker: new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.66, metalness: 0.02 }),
     ceramic: new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.22, metalness: 0.04 }),
     coffee: new THREE.MeshStandardMaterial({ color: 0x3b2216, roughness: 0.14, metalness: 0.04 }),
@@ -657,72 +664,89 @@ export function initWorkstationScene(container) {
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.46, -0.01);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.08, 14), mats.skin);
-  neck.position.y = 0.03;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.054, 0.09, 14), mats.skin);
+  neck.position.y = 0.035;
   headPivot.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 22, 20), mats.skin);
-  head.scale.set(0.92, 1.06, 0.96);
-  head.position.set(0, 0.145, -0.01);
+  // Skin-tone head (slightly oval) with ears, nose, eyes and brows
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 20), mats.skin);
+  head.scale.set(0.9, 1.05, 0.98);
+  head.position.set(0, 0.15, -0.01);
   head.castShadow = true;
   headPivot.add(head);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.032, 8), mats.skin);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), mats.skin);
+  jaw.scale.set(1.0, 0.8, 1.0);
+  jaw.position.set(0, 0.09, -0.035);
+  headPivot.add(jaw);
+
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), mats.skin);
+    ear.scale.set(0.5, 1, 0.8);
+    ear.position.set(side * 0.106, 0.145, 0.0);
+    headPivot.add(ear);
+  });
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.034, 8), mats.skin);
   nose.rotation.x = -Math.PI / 2;
-  nose.position.set(0, 0.142, -0.122);
+  nose.position.set(0, 0.138, -0.125);
   headPivot.add(nose);
 
-  [-0.038, 0.038].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 10), mats.hair);
-    eye.position.set(ex, 0.158, -0.11);
+  [-0.036, 0.036].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 10, 10), mats.eye);
+    eye.position.set(ex, 0.162, -0.108);
     headPivot.add(eye);
 
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.006, 0.008), mats.hair);
-    brow.position.set(ex, 0.178, -0.112);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.007, 0.008), mats.hair);
+    brow.position.set(ex, 0.184, -0.108);
+    brow.rotation.z = ex > 0 ? -0.08 : 0.08;
     headPivot.add(brow);
   });
 
-  const hairTop = new THREE.Mesh(
-    new THREE.SphereGeometry(0.123, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.004), mats.lip);
+  mouth.position.set(0, 0.098, -0.112);
+  headPivot.add(mouth);
+
+  // Simple short hair: a cap tilted back so the forehead and nape stay skin-tone
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.124, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.42),
     mats.hair
   );
-  hairTop.scale.set(0.95, 1.06, 1.0);
-  hairTop.position.set(0, 0.155, 0.002);
-  headPivot.add(hairTop);
+  hairCap.scale.set(0.94, 1.08, 1.02);
+  hairCap.position.set(0, 0.158, 0.004);
+  hairCap.rotation.x = 0.32;
+  hairCap.castShadow = true;
+  headPivot.add(hairCap);
 
-  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.08), mats.hair);
-  hairBack.position.set(0, 0.14, 0.072);
+  const hairBack = new THREE.Mesh(
+    new THREE.SphereGeometry(0.122, 20, 10, 0, Math.PI, Math.PI * 0.3, Math.PI * 0.36),
+    mats.hair
+  );
+  hairBack.scale.set(0.93, 1.04, 1.0);
+  hairBack.position.set(0, 0.152, -0.006);
   headPivot.add(hairBack);
 
-  const hairFringe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.05), mats.hair);
-  hairFringe.position.set(0.01, 0.23, -0.095);
-  hairFringe.rotation.z = -0.08;
-  headPivot.add(hairFringe);
+  const fringe = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.12, 4, 10), mats.hair);
+  fringe.rotation.z = Math.PI / 2 - 0.18;
+  fringe.position.set(0.012, 0.232, -0.082);
+  headPivot.add(fringe);
 
-  const glassesGroup = new THREE.Group();
-  glassesGroup.position.set(0, 0.155, -0.118);
-  [-0.044, 0.044].forEach((gx) => {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.004, 8, 20), mats.charcoalMetal);
-    rim.position.x = gx;
-    glassesGroup.add(rim);
-  });
-  glassesGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.004), mats.charcoalMetal));
-  headPivot.add(glassesGroup);
-
-  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.014, 10, 26, Math.PI), mats.terracotta);
-  headband.position.set(0, 0.155, 0.0);
+  // Orange over-ear headphones (band + cups only, no visor / glasses)
+  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 10, 28, Math.PI), mats.terracotta);
+  headband.position.set(0, 0.152, 0.012);
   headPivot.add(headband);
 
-  [-0.122, 0.122].forEach((hx) => {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.036, 18), mats.charcoalMetal);
+  [-1, 1].forEach((side) => {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.034, 20), mats.terracotta);
     cup.rotation.z = Math.PI / 2;
-    cup.position.set(hx, 0.145, 0.0);
+    cup.position.set(side * 0.124, 0.145, 0.006);
+    cup.castShadow = true;
     headPivot.add(cup);
 
-    const cupTrim = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.004, 8, 20), mats.terracotta);
-    cupTrim.rotation.y = Math.PI / 2;
-    cupTrim.position.set(hx + (hx > 0 ? 0.019 : -0.019), 0.145, 0.0);
-    headPivot.add(cupTrim);
+    const cushion = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 8, 20), mats.terracottaDeep);
+    cushion.rotation.y = Math.PI / 2;
+    cushion.position.set(side * 0.106, 0.145, 0.006);
+    headPivot.add(cushion);
   });
 
   torsoPivot.add(headPivot);
@@ -804,41 +828,46 @@ export function initWorkstationScene(container) {
 
   scene.add(decorGroup);
 
-  // ==================== SCROLL & PARALLAX CHOREOGRAPHY ====================
-  let scrollProgress = 0;
+  // ==================== SHOT & FRAMING CHOREOGRAPHY ====================
+  let shotProgress = 0;
   let pointerX = 0;
   let pointerY = 0;
+  // Screen-space point (CSS px) where the camera target should sit. Lets the page
+  // frame the character inside the hero's right column or a mobile viewport.
+  let frameX = null;
+  let frameY = null;
+  let curFrameX = null;
+  let curFrameY = null;
+  // Dolly factor: >1 pulls the camera back so the shot fits a narrow window (hero column, phones)
+  let frameZoom = 1;
+  let curZoom = 1;
+  let active = true;
 
-  const desiredPos = new THREE.Vector3(...SCROLL_KEYFRAMES[0].pos);
-  const desiredTarget = new THREE.Vector3(...SCROLL_KEYFRAMES[0].target);
-  const currentTarget = new THREE.Vector3(...SCROLL_KEYFRAMES[0].target);
+  const desiredPos = new THREE.Vector3(...SHOTS.hero.pos);
+  const desiredTarget = new THREE.Vector3(...SHOTS.hero.target);
+  const currentTarget = new THREE.Vector3(...SHOTS.hero.target);
+  camera.lookAt(currentTarget);
 
-  function evaluateScrollPose(progress) {
-    const p = THREE.MathUtils.clamp(progress, 0, 1);
-    let a = SCROLL_KEYFRAMES[0];
-    let b = SCROLL_KEYFRAMES[SCROLL_KEYFRAMES.length - 1];
-    for (let i = 0; i < SCROLL_KEYFRAMES.length - 1; i++) {
-      if (p >= SCROLL_KEYFRAMES[i].t && p <= SCROLL_KEYFRAMES[i + 1].t) {
-        a = SCROLL_KEYFRAMES[i];
-        b = SCROLL_KEYFRAMES[i + 1];
-        break;
-      }
-    }
-    const span = Math.max(0.0001, b.t - a.t);
-    const local = THREE.MathUtils.smoothstep((p - a.t) / span, 0, 1);
-
-    const mobileShift = window.innerWidth < 960 ? 0.48 : 0;
-
-    desiredPos.set(
-      THREE.MathUtils.lerp(a.pos[0], b.pos[0], local) + pointerX * 0.24,
-      THREE.MathUtils.lerp(a.pos[1], b.pos[1], local) - pointerY * 0.12,
-      THREE.MathUtils.lerp(a.pos[2], b.pos[2], local)
-    );
+  function evaluateShot(progress) {
+    const maxIdx = SHOT_ORDER.length - 1;
+    const p = THREE.MathUtils.clamp(progress, 0, maxIdx);
+    const i = Math.min(Math.floor(p), maxIdx - 1);
+    const local = THREE.MathUtils.smoothstep(p - i, 0, 1);
+    const a = SHOTS[SHOT_ORDER[i]];
+    const b = SHOTS[SHOT_ORDER[i + 1]];
     desiredTarget.set(
-      THREE.MathUtils.lerp(a.target[0] + mobileShift, b.target[0], local),
+      THREE.MathUtils.lerp(a.target[0], b.target[0], local),
       THREE.MathUtils.lerp(a.target[1], b.target[1], local),
       THREE.MathUtils.lerp(a.target[2], b.target[2], local)
     );
+    desiredPos.set(
+      THREE.MathUtils.lerp(a.pos[0], b.pos[0], local),
+      THREE.MathUtils.lerp(a.pos[1], b.pos[1], local),
+      THREE.MathUtils.lerp(a.pos[2], b.pos[2], local)
+    );
+    desiredPos.sub(desiredTarget).multiplyScalar(curZoom).add(desiredTarget);
+    desiredPos.x += pointerX * 0.12;
+    desiredPos.y -= pointerY * 0.06;
   }
 
   function onPointerMove(e) {
@@ -848,12 +877,40 @@ export function initWorkstationScene(container) {
   }
   window.addEventListener('pointermove', onPointerMove, { passive: true });
 
+  function viewSize() {
+    return {
+      w: container.clientWidth || window.innerWidth,
+      h: container.clientHeight || window.innerHeight
+    };
+  }
+
+  function applyFraming(delta, snap) {
+    const { w, h } = viewSize();
+    const tx = frameX ?? w / 2;
+    const ty = frameY ?? h / 2;
+    if (curFrameX === null || snap) {
+      curFrameX = tx;
+      curFrameY = ty;
+    } else {
+      curFrameX = THREE.MathUtils.damp(curFrameX, tx, 6, delta);
+      curFrameY = THREE.MathUtils.damp(curFrameY, ty, 6, delta);
+    }
+    const offX = w / 2 - curFrameX;
+    const offY = h / 2 - curFrameY;
+    if (Math.abs(offX) < 0.5 && Math.abs(offY) < 0.5) {
+      camera.clearViewOffset();
+    } else {
+      camera.setViewOffset(w, h, offX, offY, w, h);
+    }
+  }
+
   function onResize() {
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const { w, h } = viewSize();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    applyFraming(0, true);
+    if (!active || prefersReducedMotion) renderer.render(scene, camera);
   }
   window.addEventListener('resize', onResize);
 
@@ -862,10 +919,12 @@ export function initWorkstationScene(container) {
   }
 
   // ==================== ANIMATION LOOP ====================
-  const clock = new THREE.Clock();
+  let lastNow = performance.now();
+  let elapsed = 0;
   const _animDummy = new THREE.Object3D();
   let frameId = 0;
   let disposed = false;
+  let running = false;
 
   function afterDraw(cb) {
     const gl = renderer.getContext();
@@ -891,6 +950,7 @@ export function initWorkstationScene(container) {
   function cancelLoop() {
     cancelAnimationFrame(frameId);
     clearTimeout(frameId);
+    running = false;
   }
 
   function onContextLost(e) {
@@ -903,21 +963,7 @@ export function initWorkstationScene(container) {
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-  function tick() {
-    if (disposed) return;
-    const delta = Math.min(clock.getDelta(), 0.1);
-    const t = prefersReducedMotion ? 0 : clock.getElapsedTime();
-
-    evaluateScrollPose(scrollProgress);
-    const lambda = 4.5;
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredPos.x, lambda, delta);
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredPos.y, lambda, delta);
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredPos.z, lambda, delta);
-    currentTarget.x = THREE.MathUtils.damp(currentTarget.x, desiredTarget.x, lambda, delta);
-    currentTarget.y = THREE.MathUtils.damp(currentTarget.y, desiredTarget.y, lambda, delta);
-    currentTarget.z = THREE.MathUtils.damp(currentTarget.z, desiredTarget.z, lambda, delta);
-    camera.lookAt(currentTarget);
-
+  function animateProps(t, delta) {
     // Coder breathing, glancing & typing
     torsoPivot.rotation.x = -0.10 + Math.sin(t * 1.5) * 0.016;
     headPivot.rotation.y = Math.sin(t * 0.44) * 0.22;
@@ -970,7 +1016,41 @@ export function initWorkstationScene(container) {
     }
 
     screens.update(t);
+  }
+
+  function renderFrame(delta, snap = false) {
+    curZoom = snap ? frameZoom : THREE.MathUtils.damp(curZoom, frameZoom, 4, delta);
+    evaluateShot(shotProgress);
+    if (snap) {
+      camera.position.copy(desiredPos);
+      currentTarget.copy(desiredTarget);
+    } else {
+      const lambda = 4.5;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredPos.x, lambda, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredPos.y, lambda, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredPos.z, lambda, delta);
+      currentTarget.x = THREE.MathUtils.damp(currentTarget.x, desiredTarget.x, lambda, delta);
+      currentTarget.y = THREE.MathUtils.damp(currentTarget.y, desiredTarget.y, lambda, delta);
+      currentTarget.z = THREE.MathUtils.damp(currentTarget.z, desiredTarget.z, lambda, delta);
+    }
+    camera.lookAt(currentTarget);
+    applyFraming(delta, snap);
     renderer.render(scene, camera);
+  }
+
+  function tick() {
+    if (disposed || !active) {
+      running = false;
+      return;
+    }
+    const now = performance.now();
+    const delta = Math.min((now - lastNow) / 1000, 0.1);
+    lastNow = now;
+    elapsed += delta;
+    const t = prefersReducedMotion ? 0 : elapsed;
+
+    animateProps(t, delta);
+    renderFrame(delta);
 
     if (isSoftwareGl) {
       afterDraw(tick);
@@ -980,16 +1060,41 @@ export function initWorkstationScene(container) {
   }
 
   function startLoop() {
+    if (running || disposed) return;
     cancelLoop();
-    clock.start();
+    running = true;
+    lastNow = performance.now();
     tick();
   }
 
-  startLoop();
+  animateProps(0, 0);
+  if (options.staticShot) {
+    shotProgress = SHOT_ORDER.indexOf(options.staticShot);
+    active = false;
+    renderFrame(0, true);
+  } else {
+    startLoop();
+  }
 
   return {
-    setScrollProgress(val) {
-      scrollProgress = THREE.MathUtils.clamp(val, 0, 1);
+    // progress across SHOT_ORDER, e.g. 1.5 = halfway between "monitors" and "rig"
+    setShotProgress(val) {
+      shotProgress = THREE.MathUtils.clamp(val, 0, SHOT_ORDER.length - 1);
+    },
+    // screen point (CSS px, relative to the canvas) to centre the shot on; null = canvas centre
+    setFrameCenter(x, y, zoom = 1) {
+      frameX = x;
+      frameY = y;
+      frameZoom = THREE.MathUtils.clamp(zoom, 0.8, 2.8);
+    },
+    // pause rendering while the scene is fully covered by opaque content
+    setActive(val) {
+      active = !!val;
+      if (active) startLoop();
+    },
+    renderStill(shotName) {
+      shotProgress = Math.max(0, SHOT_ORDER.indexOf(shotName));
+      renderFrame(0, true);
     },
     dispose() {
       disposed = true;
