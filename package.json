@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check static/js/portfolio-data.js && node --check static/js/screen-textures.js && node --check static/js/workstation-scene.js && node --check static/js/portfolio-app.js",
-    "lint": "node --check server.js && node --check static/js/portfolio-data.js && node --check static/js/screen-textures.js && node --check static/js/workstation-scene.js && node --check static/js/portfolio-app.js"
+    "build": "npm run build:scene && node --check static/js/portfolio-data.js && node --check static/js/portfolio-app.js",
+    "lint": "node --check server.js && node --check static/js/portfolio-data.js && node --check static/js/screen-textures.js && node --check static/js/workstation-scene.js && node --check static/js/portfolio-app.js",
+    "build:scene": "esbuild static/js/workstation-scene.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=static/js/dist/workstation-scene.min.js"
   },
   "dependencies": {
     "express": "^4.21.2",
-    "three": "^0.187.0"
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
   }
 }
