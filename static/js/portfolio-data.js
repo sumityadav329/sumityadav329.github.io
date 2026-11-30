@@ -1,4 +1,4 @@
-export const RESUME_PDF_URL = '/assets/aistudio/sumit-yadav-resume-one-page_78495d85.pdf';
+export const RESUME_PDF_URL = './static/pdf/Resume_Sumit_Yadav.pdf';
 export const RESUME_DOWNLOAD_NAME = 'Sumit_Yadav_Resume.pdf';
 
 export const PROFILE = {
