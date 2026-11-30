@@ -2,14 +2,19 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createDynamicScreens } from './screen-textures.js';
 
-// Scroll-driven isometric & cinematic camera path (Hero hold sweeps 0.0 -> 0.22, then glides across sections)
+// Distinct per-section camera angles:
+// 1) Hero (framed right 55% on desktop) -> 2) Over-shoulder monitors -> 3) Vision rig close-up -> 4) Wide studio diorama
 const SCROLL_KEYFRAMES = [
-  { t: 0.0, pos: [-2.45, 2.05, 2.75], target: [-0.46, 0.94, 0.08] },
-  { t: 0.14, pos: [-1.55, 1.72, 2.32], target: [-0.12, 0.98, 0.20] },
-  { t: 0.28, pos: [1.65, 1.74, 2.25], target: [0.12, 0.96, 0.14] },
-  { t: 0.56, pos: [2.45, 2.15, 2.15], target: [0.05, 0.90, 0.04] },
-  { t: 0.80, pos: [2.85, 2.82, 2.95], target: [-0.06, 0.78, 0.06] },
-  { t: 1.0, pos: [-0.65, 1.88, 3.30], target: [0.0, 0.92, 0.0] }
+  // Hero hold: 3/4 sunlit studio angle framed cleanly on the right
+  { t: 0.0, pos: [-2.18, 2.02, 2.72], target: [-0.72, 0.94, 0.06], heroOffset: true },
+  { t: 0.14, pos: [-1.58, 1.84, 2.48], target: [-0.52, 0.98, 0.04], heroOffset: true },
+  // Window 1 (About -> Projects): Over-the-shoulder onto triple monitors
+  { t: 0.36, pos: [0.92, 1.54, 1.62], target: [-0.08, 1.12, -0.26], heroOffset: false },
+  // Window 2 (Projects -> Experience): Close-up on the GenICam vision inspection rig
+  { t: 0.64, pos: [1.56, 1.28, 0.96], target: [0.76, 0.94, 0.16], heroOffset: false },
+  // Window 3 & 4 (Experience -> Skills -> Contact): Elevated wide studio shot
+  { t: 0.86, pos: [-2.10, 2.86, 3.40], target: [0.04, 0.80, 0.02], heroOffset: false },
+  { t: 1.0, pos: [-0.85, 2.38, 3.55], target: [0.02, 0.86, 0.02], heroOffset: false }
 ];
 
 function detectSoftwareWebGL() {
@@ -50,8 +55,7 @@ function createWarmFloorTexture() {
   ctx.fillStyle = '#efe6da';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle architectural tile grid
-  ctx.strokeStyle = 'rgba(120, 96, 76, 0.11)';
+  ctx.strokeStyle = 'rgba(120, 96, 76, 0.10)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 512; i += 64) {
     ctx.beginPath();
@@ -89,14 +93,14 @@ function createOakWoodTexture() {
   return tex;
 }
 
-export function initWorkstationScene(container) {
+export function initWorkstationScene(container, options = {}) {
   const isSoftwareGl = detectSoftwareWebGL();
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const scene = new THREE.Scene();
   const bgHex = 0xf2e9dd;
   scene.background = new THREE.Color(bgHex);
-  scene.fog = new THREE.FogExp2(bgHex, 0.042);
+  scene.fog = new THREE.FogExp2(bgHex, 0.04);
 
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
@@ -109,7 +113,8 @@ export function initWorkstationScene(container) {
     powerPreference: 'high-performance'
   });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+  // Cap devicePixelRatio at 1.75 for smooth mobile & Retina performance
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -117,14 +122,13 @@ export function initWorkstationScene(container) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  // Studio Environment Reflections
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.42;
   pmremGenerator.dispose();
 
-  // Warm Sunlit Studio Lighting (Warm Sun Key + Cool Sky Hemisphere + Soft Warm Bounce)
-  const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0xd6b89c, 0.92);
+  // Warm Sunlit Studio Lighting
+  const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0xd6b89c, 0.94);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
@@ -143,7 +147,7 @@ export function initWorkstationScene(container) {
   }
   scene.add(sunLight);
 
-  const rimLight = new THREE.DirectionalLight(0xffe0c2, 0.55);
+  const rimLight = new THREE.DirectionalLight(0xffe0c2, 0.56);
   rimLight.position.set(3.5, 3.2, -3.5);
   scene.add(rimLight);
 
@@ -166,7 +170,13 @@ export function initWorkstationScene(container) {
     deskMat: new THREE.MeshStandardMaterial({ color: 0x2a2725, roughness: 0.92, metalness: 0.02 }),
     charcoalMetal: new THREE.MeshStandardMaterial({ color: 0x2c2927, roughness: 0.36, metalness: 0.72 }),
     brushedAlum: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.26, metalness: 0.85 }),
-    terracotta: new THREE.MeshStandardMaterial({ color: 0xd45b32, roughness: 0.68, metalness: 0.05 }),
+    terracotta: new THREE.MeshStandardMaterial({ color: 0xd9562b, roughness: 0.58, metalness: 0.06 }),
+    terracottaGlow: new THREE.MeshStandardMaterial({
+      color: 0xd9562b,
+      emissive: 0xd9562b,
+      emissiveIntensity: 0.75,
+      roughness: 0.35
+    }),
     sage: new THREE.MeshStandardMaterial({ color: 0x5c7c66, roughness: 0.78, metalness: 0.02 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xd49b54, roughness: 0.28, metalness: 0.86 }),
     monitorBezel: new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.44, metalness: 0.18 }),
@@ -174,8 +184,10 @@ export function initWorkstationScene(container) {
     hoodie: new THREE.MeshStandardMaterial({ color: 0x2f3b4c, roughness: 0.88, metalness: 0.02 }),
     hoodieTrim: new THREE.MeshStandardMaterial({ color: 0x45556c, roughness: 0.8, metalness: 0.02 }),
     jeans: new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.88, metalness: 0.02 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xd89d76, roughness: 0.58, metalness: 0.02 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.78, metalness: 0.04 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xdfa278, roughness: 0.62, metalness: 0.01 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x2e211b, roughness: 0.84, metalness: 0.02 }),
+    eye: new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.35, metalness: 0.05 }),
+    cushion: new THREE.MeshStandardMaterial({ color: 0x262321, roughness: 0.9, metalness: 0.02 }),
     sneaker: new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.66, metalness: 0.02 }),
     ceramic: new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.22, metalness: 0.04 }),
     coffee: new THREE.MeshStandardMaterial({ color: 0x3b2216, roughness: 0.14, metalness: 0.04 }),
@@ -201,7 +213,6 @@ export function initWorkstationScene(container) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // Tactile woven studio mat under the workstation
   const studioRug = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.016, 2.35), mats.rug);
   studioRug.position.set(0.18, 0.008, 0.12);
   studioRug.receiveShadow = true;
@@ -325,7 +336,7 @@ export function initWorkstationScene(container) {
   const keyInstanced = new THREE.InstancedMesh(keyGeo, keyMat, totalKeys);
   const keyBasePositions = [];
   const dummy = new THREE.Object3D();
-  const accentColor = new THREE.Color(0xd45b32);
+  const accentColor = new THREE.Color(0xd9562b);
   const baseKeyColor = new THREE.Color(0xf5efe6);
   let ki = 0;
   for (let r = 0; r < keyRows; r++) {
@@ -362,40 +373,58 @@ export function initWorkstationScene(container) {
   mouseGroup.add(mouseBody);
   scene.add(mouseGroup);
 
-  // ==================== 4. MINIATURE VISION CAMERA RIG & POTTED PLANT ====================
+  // ==================== 4. MINIATURE GENICAM VISION CAMERA RIG & PLANT ====================
   const visionRig = new THREE.Group();
   visionRig.position.set(0.78, DESK_TOP_Y, 0.16);
 
-  const stageBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.018, 0.24), mats.charcoalMetal);
-  stageBase.position.y = 0.009;
+  const stageBase = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.02, 0.26), mats.charcoalMetal);
+  stageBase.position.y = 0.01;
   stageBase.castShadow = true;
   visionRig.add(stageBase);
 
-  const partSample = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.085), mats.brushedAlum);
-  partSample.position.set(0, 0.029, 0.02);
+  const partSample = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.024, 0.088), mats.brushedAlum);
+  partSample.position.set(0, 0.032, 0.02);
   partSample.castShadow = true;
   visionRig.add(partSample);
 
-  const rigPost = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.34, 14), mats.brushedAlum);
-  rigPost.position.set(0, 0.18, -0.08);
+  const sampleAccent = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 16), mats.terracotta);
+  sampleAccent.position.set(0.022, 0.045, 0.015);
+  visionRig.add(sampleAccent);
+
+  const rigPost = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.35, 14), mats.brushedAlum);
+  rigPost.position.set(0, 0.185, -0.085);
   visionRig.add(rigPost);
 
-  const rigArm = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.13), mats.charcoalMetal);
-  rigArm.position.set(0, 0.33, -0.025);
+  const rigArm = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.024, 0.14), mats.charcoalMetal);
+  rigArm.position.set(0, 0.34, -0.025);
   visionRig.add(rigArm);
 
-  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.072, 0.068), mats.charcoalMetal);
-  camBody.position.set(0, 0.295, 0.02);
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.076, 0.072), mats.charcoalMetal);
+  camBody.position.set(0, 0.302, 0.02);
+  camBody.castShadow = true;
   visionRig.add(camBody);
 
-  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.048, 20), mats.brushedAlum);
-  camLens.position.set(0, 0.24, 0.02);
+  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.029, 0.052, 20), mats.brushedAlum);
+  camLens.position.set(0, 0.244, 0.02);
   visionRig.add(camLens);
 
-  const ringLight = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0055, 10, 24), mats.terracotta);
+  const ringLight = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.006, 10, 24), mats.terracottaGlow);
   ringLight.rotation.x = Math.PI / 2;
   ringLight.position.set(0, 0.214, 0.02);
   visionRig.add(ringLight);
+
+  const scanBeam = new THREE.Mesh(
+    new THREE.ConeGeometry(0.075, 0.16, 20, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xd9562b,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  scanBeam.position.set(0, 0.132, 0.02);
+  visionRig.add(scanBeam);
   scene.add(visionRig);
 
   // Tactile Terracotta Floor Plant beside left desk leg
@@ -480,7 +509,7 @@ export function initWorkstationScene(container) {
   for (let i = 0; i < 4; i++) {
     const wisp = new THREE.Mesh(
       steamGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.24, depthWrite: false })
     );
     wisp.userData = { offset: i * 0.25 };
     mugGroup.add(wisp);
@@ -555,7 +584,7 @@ export function initWorkstationScene(container) {
 
   scene.add(pcGroup);
 
-  // ==================== 7. ERGONOMIC CHAIR & ARTICULATED 3D CODER ====================
+  // ==================== 7. ERGONOMIC CHAIR & REFINED LOW-POLY 3D CHARACTER ====================
   const coderStation = new THREE.Group();
   coderStation.position.set(0, 0.016, 0.64);
 
@@ -582,21 +611,16 @@ export function initWorkstationScene(container) {
   seatCushion.castShadow = true;
   chairGroup.add(seatCushion);
 
-  const spineBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.038), mats.charcoalMetal);
-  spineBar.position.set(0, 0.72, 0.23);
+  const spineBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.54, 0.038), mats.charcoalMetal);
+  spineBar.position.set(0, 0.71, 0.23);
   spineBar.rotation.x = 0.08;
   chairGroup.add(spineBar);
 
-  const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.05), mats.chairFabric);
-  backrest.position.set(0, 0.77, 0.205);
+  const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.05), mats.chairFabric);
+  backrest.position.set(0, 0.75, 0.205);
   backrest.rotation.x = 0.08;
   backrest.castShadow = true;
   chairGroup.add(backrest);
-
-  const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.13, 0.055), mats.chairFabric);
-  headrest.position.set(0, 1.12, 0.235);
-  headrest.rotation.x = -0.06;
-  chairGroup.add(headrest);
 
   [-0.275, 0.275].forEach((ax) => {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.20, 0.035), mats.charcoalMetal);
@@ -654,75 +678,79 @@ export function initWorkstationScene(container) {
     torsoPivot.add(string);
   });
 
+  // Proper Stylized Character Head: Skin-Tone Head + Simple Rounded Hair + Burnt-Orange Headphones Only (No Visor / No Box)
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.46, -0.01);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.08, 14), mats.skin);
-  neck.position.y = 0.03;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.056, 0.085, 14), mats.skin);
+  neck.position.y = 0.032;
   headPivot.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 22, 20), mats.skin);
-  head.scale.set(0.92, 1.06, 0.96);
-  head.position.set(0, 0.145, -0.01);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 20), mats.skin);
+  head.scale.set(0.94, 1.06, 0.98);
+  head.position.set(0, 0.15, -0.01);
   head.castShadow = true;
   headPivot.add(head);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.032, 8), mats.skin);
-  nose.rotation.x = -Math.PI / 2;
-  nose.position.set(0, 0.142, -0.122);
+  // Subtle low-poly nose & warm eyes (no glasses, no visor)
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), mats.skin);
+  nose.scale.set(0.85, 0.9, 1.25);
+  nose.position.set(0, 0.145, -0.128);
   headPivot.add(nose);
 
   [-0.038, 0.038].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 10), mats.hair);
-    eye.position.set(ex, 0.158, -0.11);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 10, 10), mats.eye);
+    eye.position.set(ex, 0.162, -0.118);
     headPivot.add(eye);
-
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.006, 0.008), mats.hair);
-    brow.position.set(ex, 0.178, -0.112);
-    headPivot.add(brow);
   });
 
-  const hairTop = new THREE.Mesh(
-    new THREE.SphereGeometry(0.123, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+  // Simple sculpted rounded low-poly hair cap (zero blocky cubes)
+  const hairCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.127, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
     mats.hair
   );
-  hairTop.scale.set(0.95, 1.06, 1.0);
-  hairTop.position.set(0, 0.155, 0.002);
-  headPivot.add(hairTop);
+  hairCrown.scale.set(0.97, 1.05, 1.02);
+  hairCrown.position.set(0, 0.16, 0.004);
+  hairCrown.rotation.x = 0.14;
+  hairCrown.castShadow = true;
+  headPivot.add(hairCrown);
 
-  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.08), mats.hair);
-  hairBack.position.set(0, 0.14, 0.072);
-  headPivot.add(hairBack);
+  // Soft tapered back hair dome hugging the skull cleanly
+  const hairNape = new THREE.Mesh(
+    new THREE.SphereGeometry(0.118, 18, 14, 0, Math.PI * 2, Math.PI * 0.36, Math.PI * 0.34),
+    mats.hair
+  );
+  hairNape.scale.set(0.94, 1.0, 0.96);
+  hairNape.position.set(0, 0.152, 0.016);
+  hairNape.rotation.x = 0.35;
+  headPivot.add(hairNape);
 
-  const hairFringe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.05), mats.hair);
-  hairFringe.position.set(0.01, 0.23, -0.095);
-  hairFringe.rotation.z = -0.08;
+  // Clean subtle forehead tuft
+  const hairFringe = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.095, 6, 10), mats.hair);
+  hairFringe.rotation.z = Math.PI / 2 - 0.1;
+  hairFringe.position.set(0.008, 0.236, -0.092);
   headPivot.add(hairFringe);
 
-  const glassesGroup = new THREE.Group();
-  glassesGroup.position.set(0, 0.155, -0.118);
-  [-0.044, 0.044].forEach((gx) => {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.004, 8, 20), mats.charcoalMetal);
-    rim.position.x = gx;
-    glassesGroup.add(rim);
-  });
-  glassesGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.004), mats.charcoalMetal));
-  headPivot.add(glassesGroup);
-
-  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.014, 10, 26, Math.PI), mats.terracotta);
-  headband.position.set(0, 0.155, 0.0);
+  // Burnt-Orange Over-Ear Headphones Only
+  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.016, 12, 28, Math.PI), mats.terracotta);
+  headband.position.set(0, 0.156, 0.0);
+  headband.castShadow = true;
   headPivot.add(headband);
 
-  [-0.122, 0.122].forEach((hx) => {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.036, 18), mats.charcoalMetal);
-    cup.rotation.z = Math.PI / 2;
-    cup.position.set(hx, 0.145, 0.0);
-    headPivot.add(cup);
+  [-0.126, 0.126].forEach((hx) => {
+    const dir = hx > 0 ? 1 : -1;
+    // Soft inner cushion touching head
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.018, 18), mats.cushion);
+    cushion.rotation.z = Math.PI / 2;
+    cushion.position.set(hx - dir * 0.012, 0.148, 0.0);
+    headPivot.add(cushion);
 
-    const cupTrim = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.004, 8, 20), mats.terracotta);
-    cupTrim.rotation.y = Math.PI / 2;
-    cupTrim.position.set(hx + (hx > 0 ? 0.019 : -0.019), 0.145, 0.0);
-    headPivot.add(cupTrim);
+    // Burnt-orange outer shell
+    const earcup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.050, 0.034, 20), mats.terracotta);
+    earcup.rotation.z = Math.PI / 2;
+    earcup.position.set(hx + dir * 0.010, 0.148, 0.0);
+    earcup.castShadow = true;
+    headPivot.add(earcup);
   });
 
   torsoPivot.add(headPivot);
@@ -772,8 +800,7 @@ export function initWorkstationScene(container) {
   coderStation.add(coderGroup);
   scene.add(coderStation);
 
-  // ==================== 8. TACTILE ARCHITECTURAL DIORAMA BLOCKS ====================
-  // Subtle geometric studio props around perimeter (Bruno Simon-inspired playful architectural balance)
+  // ==================== 8. TACTILE ARCHITECTURAL DIORAMA PROPS ====================
   const decorGroup = new THREE.Group();
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.24), mats.deskTop);
   shelf.position.set(-0.2, 0.56, -1.55);
@@ -827,15 +854,18 @@ export function initWorkstationScene(container) {
     const span = Math.max(0.0001, b.t - a.t);
     const local = THREE.MathUtils.smoothstep((p - a.t) / span, 0, 1);
 
-    const mobileShift = window.innerWidth < 960 ? 0.48 : 0;
+    // On mobile stacked layout (< 900px), center the desk cleanly instead of shifting it right
+    const isStacked = window.innerWidth <= 900;
+    const shiftA = isStacked && a.heroOffset ? 0.68 : 0;
+    const shiftB = isStacked && b.heroOffset ? 0.68 : 0;
 
     desiredPos.set(
-      THREE.MathUtils.lerp(a.pos[0], b.pos[0], local) + pointerX * 0.24,
-      THREE.MathUtils.lerp(a.pos[1], b.pos[1], local) - pointerY * 0.12,
+      THREE.MathUtils.lerp(a.pos[0], b.pos[0], local) + pointerX * 0.20,
+      THREE.MathUtils.lerp(a.pos[1], b.pos[1], local) - pointerY * 0.10,
       THREE.MathUtils.lerp(a.pos[2], b.pos[2], local)
     );
     desiredTarget.set(
-      THREE.MathUtils.lerp(a.target[0] + mobileShift, b.target[0], local),
+      THREE.MathUtils.lerp(a.target[0] + shiftA, b.target[0] + shiftB, local),
       THREE.MathUtils.lerp(a.target[1], b.target[1], local),
       THREE.MathUtils.lerp(a.target[2], b.target[2], local)
     );
@@ -854,6 +884,7 @@ export function initWorkstationScene(container) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
   }
   window.addEventListener('resize', onResize);
 
@@ -866,6 +897,7 @@ export function initWorkstationScene(container) {
   const _animDummy = new THREE.Object3D();
   let frameId = 0;
   let disposed = false;
+  let notifiedReady = false;
 
   function afterDraw(cb) {
     const gl = renderer.getContext();
@@ -909,7 +941,7 @@ export function initWorkstationScene(container) {
     const t = prefersReducedMotion ? 0 : clock.getElapsedTime();
 
     evaluateScrollPose(scrollProgress);
-    const lambda = 4.5;
+    const lambda = 4.6;
     camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredPos.x, lambda, delta);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredPos.y, lambda, delta);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredPos.z, lambda, delta);
@@ -952,6 +984,10 @@ export function initWorkstationScene(container) {
     }
     keyInstanced.instanceMatrix.needsUpdate = true;
 
+    // Subtle live pulse on Vision Rig ring light & scan cone
+    mats.terracottaGlow.emissiveIntensity = 0.65 + Math.sin(t * 3.2) * 0.25;
+    scanBeam.material.opacity = 0.08 + (Math.sin(t * 3.2) * 0.5 + 0.5) * 0.09;
+
     // Gentle secondary motion on sculptures, fans & coffee steam
     sculptureSphere.rotation.y = t * 0.35;
     sculptureSphere.position.y = 0.72 + Math.sin(t * 1.2) * 0.025;
@@ -971,6 +1007,11 @@ export function initWorkstationScene(container) {
 
     screens.update(t);
     renderer.render(scene, camera);
+
+    if (!notifiedReady) {
+      notifiedReady = true;
+      options.onReady?.();
+    }
 
     if (isSoftwareGl) {
       afterDraw(tick);
