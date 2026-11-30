@@ -11,7 +11,18 @@ const HOST = '0.0.0.0';
 
 app.use('/static', express.static(path.join(__dirname, 'static')));
 app.use('/assets', express.static(path.join(__dirname, 'public', 'assets')));
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
+
+app.get('/robots.txt', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'robots.txt'));
+});
+
+app.get('/sitemap.xml', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'sitemap.xml'));
+});
+
+app.get('/CNAME', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'CNAME'));
+});
 
 app.get('/', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
