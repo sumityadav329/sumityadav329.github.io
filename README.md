@@ -1,17 +1,17 @@
 # Sumit Yadav — portfolio
 
-Static site served by GitHub Pages at https://sumit.nirmitai.com (keep the `CNAME` file).
+Static site served directly by GitHub Pages (default `github.io` URL; no custom `CNAME` domain).
 
 ## Structure
-- `index.html`: markup, SEO tags (Open Graph, Twitter, JSON-LD Person, canonical)
-- `static/css/portfolio.css`: all styles, plus self-hosted fonts in `static/fonts/`
+- `index.html`: markup, SEO tags (Open Graph, Twitter, JSON-LD Person)
+- `static/css/portfolio.css`: optional styles, plus self-hosted fonts in `static/fonts/`
 - `static/js/portfolio-data.js`: **all content**: projects (case studies), experience, skills, Formspree endpoint
 - `static/js/portfolio-app.js`: rendering, modals, nav scroll-spy, contact form, lazy 3D loader
-- `static/js/workstation-scene.js`: Three.js desk scene source (camera shots in `SHOTS`)
-- `static/js/dist/workstation-scene.min.js`: bundled + minified scene (this is what the page loads)
-- `static/images/`: poster fallback (`desk-scene-poster*.jpg`) and `og-image.png` (1200×630)
-- `robots.txt`, `sitemap.xml`
-- `tools/render-shot.html`: dev page that renders a still of any camera shot (for the poster / OG image)
+- `static/js/workstation-scene.js`: Three.js desk scene source
+- `static/js/dist/workstation-scene.min.js`: bundled + minified scene
+- `static/images/`: poster fallback (`desk-scene-poster.jpg`) and `og-desk-scene.jpg` (1200×630)
+- `robots.txt`
+- `tools/render-shot.html`: dev page that renders a still of a camera shot (for the poster / OG image)
 
 ## After editing the 3D scene
 ```

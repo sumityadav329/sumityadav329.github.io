@@ -318,18 +318,19 @@ function renderProjects(filter = 'all', onOpenCaseStudy = null) {
 
             <div class="card-footer-links">
               <span class="case-cta">Read case study →</span>
-              ${
-                p.link
+              ${(() => {
+                const extLink = p.links?.[0] || (p.link ? { href: p.link, label: p.linkLabel || 'View link' } : null);
+                return extLink
                   ? `<a
-                      href="${escapeHtml(p.link)}"
+                      href="${escapeHtml(extLink.href)}"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="text-link"
                       data-external-link
-                      aria-label="${escapeHtml(p.linkLabel)} for ${escapeHtml(p.title)} (opens in new tab)"
-                    >${escapeHtml(p.linkLabel)} ↗</a>`
-                  : ''
-              }
+                      aria-label="${escapeHtml(extLink.label)} for ${escapeHtml(p.title)} (opens in new tab)"
+                    >${escapeHtml(extLink.label)} ↗</a>`
+                  : '';
+              })()}
             </div>
           </div>
         </article>
@@ -399,7 +400,7 @@ function renderExperience() {
             ${EARLIER_EXPERIENCE.map(
               (item) => `
                 <p>
-                  <strong>${escapeHtml(item.company)}</strong> — ${escapeHtml(item.role)} (${escapeHtml(item.period)}, ${escapeHtml(item.location)}): ${escapeHtml(item.summary)}
+                  <strong>${escapeHtml(item.company)}</strong> — ${escapeHtml(item.role)} (${escapeHtml(item.period)}${item.location ? `, ${escapeHtml(item.location)}` : ''}): ${escapeHtml(item.text || item.summary || '')}
                 </p>
               `
             ).join('')}
@@ -614,14 +615,55 @@ function setupCaseStudyModal() {
       categoryEl.textContent = project.categoryLabel;
     }
 
+    const roleText = project.details?.role || project.caseStudy?.role || '';
+    const sectionsHtml = project.details?.sections
+      ? project.details.sections
+          .map(
+            (sec) => `
+              <div class="case-modal-section">
+                <h4>${escapeHtml(sec.heading)}</h4>
+                ${
+                  Array.isArray(sec.body)
+                    ? `<ul>${sec.body.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`
+                    : `<p>${escapeHtml(sec.body)}</p>`
+                }
+              </div>
+            `
+          )
+          .join('')
+      : `
+          <div class="case-modal-section">
+            <h4>Overview</h4>
+            <p>${escapeHtml(project.caseStudy?.overview || '')}</p>
+          </div>
+          <div class="case-modal-section">
+            <h4>What I Built &amp; Architecture</h4>
+            <ul>
+              ${(project.caseStudy?.architecture || []).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="case-modal-section">
+            <h4>Engineering Challenges &amp; Solutions</h4>
+            <ul>
+              ${(project.caseStudy?.challenges || []).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+
+    const modalLinks = project.links?.length
+      ? project.links
+      : project.link
+        ? [{ href: project.link, label: project.linkLabel || 'View project' }]
+        : [];
+
     bodyEl.innerHTML = `
       <div class="case-modal-badges">
         ${
           project.nda
             ? `<span class="nda-badge">NDA — architecture shown, code private</span>`
-            : `<span class="public-badge">Open-source project</span>`
+            : `<span class="public-badge">${escapeHtml(project.badge || 'Open-source project')}</span>`
         }
-        <span class="role-label">${escapeHtml(project.caseStudy.role)}</span>
+        ${roleText ? `<span class="role-label">${escapeHtml(roleText)}</span>` : ''}
       </div>
 
       <div class="case-modal-diagram">
@@ -633,24 +675,7 @@ function setupCaseStudyModal() {
         <p>${escapeHtml(project.problem)}</p>
       </div>
 
-      <div class="case-modal-section">
-        <h4>Overview</h4>
-        <p>${escapeHtml(project.caseStudy.overview)}</p>
-      </div>
-
-      <div class="case-modal-section">
-        <h4>What I Built &amp; Architecture</h4>
-        <ul>
-          ${project.caseStudy.architecture.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
-        </ul>
-      </div>
-
-      <div class="case-modal-section">
-        <h4>Engineering Challenges &amp; Solutions</h4>
-        <ul>
-          ${project.caseStudy.challenges.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
-        </ul>
-      </div>
+      ${sectionsHtml}
 
       <div class="case-modal-section">
         <h4>Outcomes</h4>
@@ -667,12 +692,18 @@ function setupCaseStudyModal() {
       </div>
 
       ${
-        project.link
+        modalLinks.length
           ? `
             <div class="case-modal-actions">
-              <a href="${escapeHtml(project.link)}" target="_blank" rel="noopener noreferrer" class="btn-primary">
-                ${escapeHtml(project.linkLabel)} ↗
-              </a>
+              ${modalLinks
+                .map(
+                  (ln) => `
+                    <a href="${escapeHtml(ln.href)}" target="_blank" rel="noopener noreferrer" class="btn-primary">
+                      ${escapeHtml(ln.label)} ↗
+                    </a>
+                  `
+                )
+                .join('')}
             </div>
           `
           : ''

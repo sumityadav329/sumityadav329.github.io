@@ -590,7 +590,7 @@ export function initWorkstationScene(container, options = {}) {
 
   // ==================== 7. ERGONOMIC CHAIR & ENHANCED LOW-POLY 3D CODER ====================
   const coderStation = new THREE.Group();
-  coderStation.position.set(0, 0.016, 0.56);
+  coderStation.position.set(0, 0.016, 0.54);
 
   const chairGroup = new THREE.Group();
   for (let i = 0; i < 5; i++) {
@@ -606,37 +606,37 @@ export function initWorkstationScene(container, options = {}) {
     chairGroup.add(wheel);
   }
 
-  const gasLift = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.40, 16), mats.brushedAlum);
-  gasLift.position.y = 0.26;
+  const gasLift = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.42, 16), mats.brushedAlum);
+  gasLift.position.y = 0.27;
   chairGroup.add(gasLift);
 
   const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.072, 0.48), mats.chairFabric);
-  seatCushion.position.set(0, 0.49, 0.01);
+  seatCushion.position.set(0, 0.51, 0.01);
   seatCushion.castShadow = true;
   chairGroup.add(seatCushion);
 
   const spineBar = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.48, 0.034), mats.charcoalMetal);
-  spineBar.position.set(0, 0.71, 0.24);
+  spineBar.position.set(0, 0.73, 0.24);
   spineBar.rotation.x = 0.07;
   chairGroup.add(spineBar);
 
   const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.40, 0.048), mats.chairFabric);
-  backrest.position.set(0, 0.75, 0.215);
+  backrest.position.set(0, 0.77, 0.215);
   backrest.rotation.x = 0.07;
   backrest.castShadow = true;
   chairGroup.add(backrest);
 
   const backrestTop = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.37, 6, 12), mats.chairFabric);
   backrestTop.rotation.z = Math.PI / 2;
-  backrestTop.position.set(0, 0.95, 0.228);
+  backrestTop.position.set(0, 0.97, 0.228);
   chairGroup.add(backrestTop);
 
   [-0.275, 0.275].forEach((ax) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.21, 0.032), mats.charcoalMetal);
-    post.position.set(ax, 0.595, 0.04);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.032), mats.charcoalMetal);
+    post.position.set(ax, 0.62, 0.04);
     chairGroup.add(post);
     const pad = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.022, 0.24), mats.monitorBezel);
-    pad.position.set(ax, 0.705, 0.01);
+    pad.position.set(ax, 0.735, 0.01);
     chairGroup.add(pad);
   });
 
@@ -646,23 +646,23 @@ export function initWorkstationScene(container, options = {}) {
   const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.17, 8, 12), mats.jeans);
   pelvis.rotation.z = Math.PI / 2;
   pelvis.scale.set(0.75, 1.0, 1.05);
-  pelvis.position.set(0, 0.57, -0.02);
+  pelvis.position.set(0, 0.59, -0.02);
   coderGroup.add(pelvis);
 
   [-0.105, 0.105].forEach((lx) => {
     const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.060, 0.24, 8, 12), mats.jeans);
     thigh.rotation.x = Math.PI / 2;
-    thigh.position.set(lx, 0.58, -0.20);
+    thigh.position.set(lx, 0.60, -0.20);
     thigh.castShadow = true;
     coderGroup.add(thigh);
 
     const knee = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), mats.jeans);
-    knee.position.set(lx, 0.555, -0.34);
+    knee.position.set(lx, 0.575, -0.34);
     knee.castShadow = true;
     coderGroup.add(knee);
 
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.34, 8, 12), mats.jeans);
-    shin.position.set(lx, 0.30, -0.355);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.35, 8, 12), mats.jeans);
+    shin.position.set(lx, 0.31, -0.355);
     shin.rotation.x = -0.05;
     shin.castShadow = true;
     coderGroup.add(shin);
@@ -680,8 +680,8 @@ export function initWorkstationScene(container, options = {}) {
   });
 
   const torsoPivot = new THREE.Group();
-  torsoPivot.position.set(0, 0.61, 0.01);
-  torsoPivot.rotation.x = -0.06;
+  torsoPivot.position.set(0, 0.635, 0.01);
+  torsoPivot.rotation.x = -0.05;
 
   // Sculpted hoodie torso + smooth shoulder yoke + draped hood in back
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.160, 0.25, 10, 18), mats.hoodie);
@@ -816,65 +816,68 @@ export function initWorkstationScene(container, options = {}) {
   const armsWorldGroup = new THREE.Group();
   scene.add(armsWorldGroup);
 
-  const ARM_UPPER_LEN = 0.275;
-  const ARM_LOWER_LEN = 0.265;
-  const DESK_SAFE_WRIST_Y = DESK_TOP_Y + 0.046; // 0.806m -> clears keycap tops (0.794m) & mouse top (0.796m)
-  const DESK_SAFE_ELBOW_Y = DESK_TOP_Y + 0.040;
+  const ARM_UPPER_LEN = 0.28;
+  const ARM_LOWER_LEN = 0.275;
+  const DESK_FRONT_Z = 0.34;
+  const FOREARM_RADIUS = 0.036;
+  // Strictly above keycap tops (0.798m), mouse dome (0.797m), and oak desk edge (0.760m)
+  const DESK_SAFE_WRIST_Y = DESK_TOP_Y + 0.058; // 0.818m
+  const DESK_EDGE_SAFE_Y = DESK_TOP_Y + FOREARM_RADIUS + 0.014; // 0.810m
   const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
   function createIKArm(side) {
     // Unified hoodie fabric across shoulder -> upper arm -> elbow -> forearm (zero robotic color seam)
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), mats.hoodie);
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.050, 14, 12), mats.hoodie);
     shoulderCap.castShadow = true;
 
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.050, 1, 16), mats.hoodie);
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 1, 16), mats.hoodie);
     upperArm.castShadow = true;
 
-    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.041, 14, 12), mats.hoodie);
+    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), mats.hoodie);
     elbowCap.castShadow = true;
 
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.041, 1, 16), mats.hoodie);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, FOREARM_RADIUS, 1, 16), mats.hoodie);
     forearm.castShadow = true;
 
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.035, 0.030, 16), mats.hoodieTrim);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.032, 0.028, 16), mats.hoodieTrim);
     cuff.castShadow = true;
 
-    const wristJoint = new THREE.Mesh(new THREE.SphereGeometry(0.023, 12, 10), mats.skin);
+    const wristJoint = new THREE.Mesh(new THREE.SphereGeometry(0.020, 12, 10), mats.skin);
     wristJoint.castShadow = true;
 
     // Sculpted low-poly hand (rounded palm + angled thumb + 4 individually articulated typing fingers)
     const handGroup = new THREE.Group();
 
-    const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.046, 6, 12), mats.skin);
+    const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.044, 6, 12), mats.skin);
     palm.rotation.z = Math.PI / 2;
-    palm.scale.set(0.86, 1.0, 2.75);
-    palm.position.set(0, 0.002, -0.034);
+    palm.scale.set(0.84, 1.0, 2.6);
+    palm.position.set(0, 0.004, -0.030);
     palm.castShadow = true;
     handGroup.add(palm);
 
     // Thumb on the inner side (-side)
     const thumbPivot = new THREE.Group();
-    thumbPivot.position.set(-side * 0.031, -0.001, -0.025);
-    thumbPivot.rotation.set(0.10, side * 0.55, 0);
-    const thumbMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0074, 0.024, 5, 8), mats.skin);
+    thumbPivot.position.set(-side * 0.029, 0.001, -0.022);
+    thumbPivot.rotation.set(0.08, side * 0.52, 0);
+    const thumbMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, 0.022, 5, 8), mats.skin);
     thumbMesh.rotation.x = Math.PI / 2;
-    thumbMesh.position.set(0, 0, -0.016);
+    thumbMesh.position.set(0, 0, -0.015);
     thumbMesh.castShadow = true;
     thumbPivot.add(thumbMesh);
     handGroup.add(thumbPivot);
 
     // 4 fingers (pinky -> index arranged across palm)
-    const fingerOffsets = [-0.022, -0.0075, 0.0075, 0.022];
-    const fingerLengths = side < 0 ? [0.023, 0.029, 0.031, 0.028] : [0.028, 0.031, 0.029, 0.023];
+    const fingerOffsets = [-0.021, -0.007, 0.007, 0.021];
+    const fingerLengths = side < 0 ? [0.021, 0.026, 0.028, 0.025] : [0.025, 0.028, 0.026, 0.021];
     const fingers = [];
 
     for (let i = 0; i < 4; i++) {
       const fPivot = new THREE.Group();
-      fPivot.position.set(fingerOffsets[i], 0.003, -0.060);
+      fPivot.position.set(fingerOffsets[i], 0.004, -0.054);
       const len = fingerLengths[i];
-      const fSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0062, len, 5, 8), mats.skin);
+      const fSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0056, len, 5, 8), mats.skin);
       fSeg.rotation.x = Math.PI / 2;
-      fSeg.position.set(0, -0.002, -len * 0.52);
+      fSeg.position.set(0, -0.001, -len * 0.52);
       fSeg.castShadow = true;
       fPivot.add(fSeg);
       handGroup.add(fPivot);
@@ -911,11 +914,11 @@ export function initWorkstationScene(container, options = {}) {
   const _ikSeg = new THREE.Vector3();
   const _ikMid = new THREE.Vector3();
 
-  function solveAndApplyArmIK(arm, wristTarget, poleTarget, handPitch = -0.04) {
+  function solveAndApplyArmIK(arm, wristTarget, poleTarget, handPitch = -0.02) {
     arm.socket.getWorldPosition(_ikS);
     _ikW.copy(wristTarget);
 
-    // Guarantee wrist stays strictly above the desk & keyboard/mouse plane
+    // Guarantee wrist stays strictly above the desk, keyboard & mouse surfaces
     _ikW.y = Math.max(_ikW.y, DESK_SAFE_WRIST_Y);
 
     _ikDir.subVectors(_ikW, _ikS);
@@ -941,7 +944,7 @@ export function initWorkstationScene(container, options = {}) {
     const proj = _ikPole.dot(_ikDir);
     _ikBend.copy(_ikPole).addScaledVector(_ikDir, -proj);
     if (_ikBend.lengthSq() < 1e-6) {
-      _ikBend.set(arm.side * 0.7, -0.5, 0.5);
+      _ikBend.set(arm.side * 0.7, -0.35, 0.5);
     }
     _ikBend.normalize();
 
@@ -950,11 +953,20 @@ export function initWorkstationScene(container, options = {}) {
       .addScaledVector(_ikDir, ARM_UPPER_LEN * cosA)
       .addScaledVector(_ikBend, ARM_UPPER_LEN * sinA);
 
-    // Prevent elbow or forearm from ever dipping into the oak desk slab
-    if (_ikE.z < 0.44) {
-      _ikE.y = Math.max(_ikE.y, DESK_SAFE_ELBOW_Y);
+    // Keep elbows naturally above desk height & armrests
+    if (_ikE.z < DESK_FRONT_Z + 0.12) {
+      _ikE.y = Math.max(_ikE.y, DESK_EDGE_SAFE_Y);
     } else {
-      _ikE.y = Math.max(_ikE.y, 0.75);
+      _ikE.y = Math.max(_ikE.y, DESK_TOP_Y + 0.032);
+    }
+
+    // Continuous forearm-segment clearance check right at the oak desk front edge (z = DESK_FRONT_Z)
+    if (_ikE.z > DESK_FRONT_Z && _ikW.z < DESK_FRONT_Z) {
+      const frac = (_ikE.z - DESK_FRONT_Z) / (_ikE.z - _ikW.z);
+      const yAtDeskEdge = _ikE.y + frac * (_ikW.y - _ikE.y);
+      if (yAtDeskEdge < DESK_EDGE_SAFE_Y) {
+        _ikE.y += (DESK_EDGE_SAFE_Y - yAtDeskEdge) / Math.max(0.18, 1 - frac);
+      }
     }
 
     // Place seamless shoulder, elbow & wrist joints
@@ -972,28 +984,29 @@ export function initWorkstationScene(container, options = {}) {
     // Orient forearm cylinder (E -> W) stopping cleanly at the wrist cuff
     _ikSeg.subVectors(_ikW, _ikE);
     const lowerActualLen = Math.max(0.05, _ikSeg.length());
-    const sleeveLen = Math.max(0.04, lowerActualLen - 0.022);
+    const sleeveLen = Math.max(0.04, lowerActualLen - 0.020);
     _ikMid.copy(_ikSeg).normalize();
     arm.forearm.position.copy(_ikE).addScaledVector(_ikMid, sleeveLen * 0.5);
     arm.forearm.quaternion.setFromUnitVectors(UP_AXIS, _ikMid);
     arm.forearm.scale.set(1, sleeveLen, 1);
 
     // Ribbed hoodie cuff right before the skin wrist
-    arm.cuff.position.copy(_ikE).addScaledVector(_ikMid, Math.max(0.02, lowerActualLen - 0.030));
+    arm.cuff.position.copy(_ikE).addScaledVector(_ikMid, Math.max(0.02, lowerActualLen - 0.028));
     arm.cuff.quaternion.copy(arm.forearm.quaternion);
 
-    // Hand positioned at wrist, aligned cleanly over the desk surface
+    // Hand positioned at wrist, aligned cleanly over the keyboard/mouse plane
     arm.handGroup.position.copy(_ikW);
-    const yaw = THREE.MathUtils.clamp(Math.atan2(-_ikMid.x, -_ikMid.z) * 0.52, -0.30, 0.30);
+    const yaw = THREE.MathUtils.clamp(Math.atan2(-_ikMid.x, -_ikMid.z) * 0.48, -0.26, 0.26);
     arm.handGroup.rotation.set(handPitch, yaw, 0);
   }
 
-  const leftWristTarget = new THREE.Vector3(-0.145, DESK_SAFE_WRIST_Y + 0.008, 0.185);
-  const rightWristTarget = new THREE.Vector3(0.035, DESK_SAFE_WRIST_Y + 0.008, 0.185);
-  const leftPoleTarget = new THREE.Vector3(-0.34, 0.70, 0.56);
-  const rightPoleTarget = new THREE.Vector3(0.34, 0.70, 0.56);
-  let rightHandX = 0.035;
-  let rightHandZ = 0.185;
+  const leftWristTarget = new THREE.Vector3(-0.145, DESK_SAFE_WRIST_Y + 0.005, 0.200);
+  const rightWristTarget = new THREE.Vector3(0.032, DESK_SAFE_WRIST_Y + 0.005, 0.200);
+  const leftPoleTarget = new THREE.Vector3(-0.33, 0.80, 0.45);
+  const rightPoleTarget = new THREE.Vector3(0.33, 0.80, 0.45);
+  let rightHandX = 0.032;
+  let rightHandZ = 0.200;
+  let mouseBlend = 0;
 
   // ==================== 8. TACTILE ARCHITECTURAL DIORAMA PROPS ====================
   const decorGroup = new THREE.Group();
@@ -1149,28 +1162,29 @@ export function initWorkstationScene(container, options = {}) {
     camera.lookAt(currentTarget);
 
     // Coder breathing, glancing & ergonomic posture
-    torsoPivot.rotation.x = -0.06 + Math.sin(t * 1.45) * 0.012;
+    torsoPivot.rotation.x = -0.05 + Math.sin(t * 1.45) * 0.012;
     torsoPivot.rotation.y = Math.sin(t * 0.42) * 0.03;
     headPivot.rotation.y = Math.sin(t * 0.44) * 0.20;
     headPivot.rotation.x = 0.06 + Math.sin(t * 1.05) * 0.025;
     coderStation.updateMatrixWorld(true);
 
-    // Left hand: smooth typing across left side of mechanical keyboard (strictly above keycaps)
+    // Left hand: hovering naturally above keyboard home row, fingertips kissing keycap tops
     const lBounce = Math.abs(Math.sin(t * 9.6));
     leftWristTarget.set(
-      -0.145 + Math.sin(t * 1.7) * 0.026,
-      DESK_SAFE_WRIST_Y + 0.004 + lBounce * 0.007,
-      0.188 + Math.cos(t * 1.3) * 0.010
+      -0.145 + Math.sin(t * 1.7) * 0.024,
+      DESK_SAFE_WRIST_Y + 0.003 + lBounce * 0.008,
+      0.200 + Math.cos(t * 1.3) * 0.008
     );
-    solveAndApplyArmIK(leftArm, leftWristTarget, leftPoleTarget, -0.04);
+    solveAndApplyArmIK(leftArm, leftWristTarget, leftPoleTarget, -0.02);
 
     for (let i = 0; i < leftArm.fingers.length; i++) {
       const tap = Math.max(0, Math.sin(t * 11.2 + i * 1.65));
-      leftArm.fingers[i].rotation.x = -0.06 - tap * 0.22;
+      leftArm.fingers[i].rotation.x = -0.04 - tap * 0.18;
     }
 
-    // Right hand: smoothly alternates between keyboard typing and resting cleanly ON TOP of the mouse
+    // Right hand: smoothly lifts over the keyboard edge when switching between typing and wireless mouse
     const usingMouse = Math.sin(t * 0.48) > 0.42;
+    mouseBlend = THREE.MathUtils.damp(mouseBlend, usingMouse ? 1 : 0, 5.5, delta);
     if (usingMouse) {
       mouseGroup.position.x = 0.25 + Math.sin(t * 2.6) * 0.018;
       mouseGroup.position.z = 0.12 + Math.cos(t * 2.1) * 0.014;
@@ -1179,25 +1193,33 @@ export function initWorkstationScene(container, options = {}) {
       mouseGroup.position.z = THREE.MathUtils.damp(mouseGroup.position.z, 0.12, 4, delta);
     }
 
-    const targetRightX = usingMouse ? mouseGroup.position.x : 0.032 + Math.cos(t * 1.9) * 0.024;
-    const targetRightZ = usingMouse ? mouseGroup.position.z + 0.068 : 0.188 + Math.sin(t * 1.5) * 0.010;
-    rightHandX = THREE.MathUtils.damp(rightHandX, targetRightX, 6.5, delta);
-    rightHandZ = THREE.MathUtils.damp(rightHandZ, targetRightZ, 6.5, delta);
+    const targetRightX = THREE.MathUtils.lerp(
+      0.032 + Math.cos(t * 1.9) * 0.022,
+      mouseGroup.position.x,
+      mouseBlend
+    );
+    const targetRightZ = THREE.MathUtils.lerp(
+      0.200 + Math.sin(t * 1.5) * 0.008,
+      mouseGroup.position.z + 0.072,
+      mouseBlend
+    );
+    rightHandX = THREE.MathUtils.damp(rightHandX, targetRightX, 8, delta);
+    rightHandZ = THREE.MathUtils.damp(rightHandZ, targetRightZ, 8, delta);
 
-    const rBounce = usingMouse ? 0 : Math.abs(Math.cos(t * 10.8));
-    const rightY = usingMouse
-      ? DESK_SAFE_WRIST_Y + 0.008
-      : DESK_SAFE_WRIST_Y + 0.004 + rBounce * 0.007;
+    const transitionLift = Math.sin(mouseBlend * Math.PI) * 0.022;
+    const rBounce = (1 - mouseBlend) * Math.abs(Math.cos(t * 10.8));
+    const rightY =
+      DESK_SAFE_WRIST_Y + 0.003 + mouseBlend * 0.004 + rBounce * 0.008 + transitionLift;
     rightWristTarget.set(rightHandX, rightY, rightHandZ);
-    solveAndApplyArmIK(rightArm, rightWristTarget, rightPoleTarget, usingMouse ? -0.08 : -0.04);
+    solveAndApplyArmIK(rightArm, rightWristTarget, rightPoleTarget, THREE.MathUtils.lerp(-0.02, -0.05, mouseBlend));
 
     for (let i = 0; i < rightArm.fingers.length; i++) {
-      if (usingMouse) {
-        const clickPulse = i === 0 ? Math.max(0, Math.sin(t * 4.2)) * 0.07 : 0;
-        rightArm.fingers[i].rotation.x = -0.14 - clickPulse;
+      if (mouseBlend > 0.6) {
+        const clickPulse = i === 0 ? Math.max(0, Math.sin(t * 4.2)) * 0.06 : 0;
+        rightArm.fingers[i].rotation.x = -0.09 - clickPulse;
       } else {
         const tap = Math.max(0, Math.cos(t * 12.1 + i * 1.55));
-        rightArm.fingers[i].rotation.x = -0.06 - tap * 0.22;
+        rightArm.fingers[i].rotation.x = -0.04 - tap * 0.18;
       }
     }
 
