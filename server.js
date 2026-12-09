@@ -16,14 +16,6 @@ app.get('/robots.txt', (_req, res) => {
   res.sendFile(path.join(__dirname, 'robots.txt'));
 });
 
-app.get('/sitemap.xml', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'sitemap.xml'));
-});
-
-app.get('/CNAME', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'CNAME'));
-});
-
 app.get('/', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });

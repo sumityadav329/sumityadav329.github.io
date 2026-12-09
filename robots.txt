@@ -1,5 +1,2 @@
 User-agent: *
 Allow: /
-Disallow: /tools/
-
-Sitemap: https://sumit.nirmitai.com/sitemap.xml
